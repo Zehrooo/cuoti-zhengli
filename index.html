@@ -212,15 +212,29 @@ body.v21.pane-main .arch,body.v30.pane-main .arch{display:none}
 body.v21.pane-archive .arch,body.v30.pane-archive .arch{flex:1 1 auto;height:auto;min-height:0}
 
 /* ------------------------------------------------- V3.0：错题统计 */
-.stats{display:none;padding:16px 20px 4px;border-bottom:1px solid var(--line)}
-body.v30 .stats{display:block}
-.statBlock{margin-bottom:14px}
-.statBlock h3{margin:0 0 8px;font-size:.92em;color:var(--green-mid);letter-spacing:.04em}
-.statRow{display:flex;align-items:center;gap:10px;margin:5px 0;font-size:.9em}
-.statRow .name{flex:0 0 8.5em;color:var(--ink-soft)}
-.statRow .track{flex:1;height:14px;background:var(--green-soft);border-radius:7px;overflow:hidden}
-.statRow .bar{height:100%;background:var(--green-mid);border-radius:7px;transition:width .3s}
-.statRow .num{flex:0 0 2.4em;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.stats{
+  display:none;grid-template-columns:minmax(0,350px) minmax(0,450px);gap:12px;
+  padding:12px 20px;border-bottom:1px solid var(--line);align-items:start;
+}
+body.v30 .stats{display:grid}
+.statBlock{
+  min-width:0;padding:9px 12px 10px;background:#F9FBFA;border:1px solid var(--line);
+  border-radius:8px;
+}
+.statBlock h3{margin:0 0 6px;font-size:.88em;color:var(--green-mid)}
+.statRows{display:grid;gap:3px}
+.statRow{
+  display:grid;grid-template-columns:minmax(6.6em,9.6em) minmax(0,1fr) auto;
+  align-items:center;column-gap:8px;font-size:.82em;line-height:1.35;
+}
+.statRow .name{min-width:0;overflow-wrap:anywhere;color:var(--ink-soft)}
+.statRow .track{height:6px;background:#E6EEE9;border-radius:4px;overflow:hidden}
+.statRow .bar{display:block;height:100%;background:var(--green-mid);border-radius:4px}
+.statRow .num{min-width:2ch;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.statEmpty{margin:0;color:var(--ink-soft);font-size:.82em}
+.statMore{margin-top:6px;color:var(--green-mid)}
+.statMore summary{cursor:pointer;width:fit-content;font-size:.82em}
+.statMore .statRows{margin-top:4px}
 
 /* ------------------------------------------------- V0.0：一句话加一堆要求 */
 .chaos{display:none;flex:1;min-height:0;overflow:auto}
@@ -319,6 +333,13 @@ body.v00 main,body.v00 .arch{display:none}
   .versions button{flex:1;padding-inline:3px}
   body.v20 main{display:none}
   .example-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stats{grid-template-columns:minmax(0,1fr);gap:8px;padding:9px 10px}
+  .statBlock{padding:7px 9px 8px}
+  .statBlock h3{margin-bottom:5px}
+  .statRows{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px}
+  .statRow{grid-template-columns:minmax(0,1fr) auto;row-gap:2px;line-height:1.25}
+  .statRow .track{height:4px;grid-column:1/-1;grid-row:2}
+  .statRow .num{grid-column:2;grid-row:1}
 }
 </style>
 </head>
@@ -2783,22 +2804,27 @@ window.__SEED_IMAGES__ = {"images/seed-1.jpg": "data:image/jpeg;base64,/9j/4AAQS
   }
 
   function statBlock(title, rows, total) {
-    var out = ['<div class="statBlock">', "<h3>" + E.escapeHtml(title) + "</h3>"];
+    var heading = '<section class="statBlock"><h3>' + E.escapeHtml(title) + "</h3>";
     if (!rows.length) {
-      out.push('<div class="statRow"><span class="name">还没有记录</span></div>');
+      return heading + '<p class="statEmpty">还没有记录</p></section>';
     }
-    for (var i = 0; i < rows.length; i++) {
-      var pct = total ? Math.round((rows[i].count / total) * 100) : 0;
-      out.push(
-        '<div class="statRow">' +
-          '<span class="name">' + E.escapeHtml(rows[i].name) + "</span>" +
-          '<span class="track"><span class="bar" style="width:' + pct + '%"></span></span>' +
-          '<span class="num">' + rows[i].count + "</span>" +
-          "</div>"
-      );
+
+    var rowHtml = rows.map(function (row) {
+      var pct = Math.round((row.count / total) * 100);
+      return '<div class="statRow">' +
+        '<span class="name">' + E.escapeHtml(row.name) + "</span>" +
+        '<span class="track" aria-hidden="true"><span class="bar" style="width:' + pct + '%"></span></span>' +
+        '<span class="num" title="' + row.count + ' 题，占 ' + pct + '%">' + row.count + "</span>" +
+        "</div>";
+    });
+
+    var visibleCount = 6;
+    var out = heading + '<div class="statRows">' + rowHtml.slice(0, visibleCount).join("") + "</div>";
+    if (rowHtml.length > visibleCount) {
+      out += '<details class="statMore"><summary>其余 ' + (rowHtml.length - visibleCount) +
+        ' 项</summary><div class="statRows">' + rowHtml.slice(visibleCount).join("") + "</div></details>";
     }
-    out.push("</div>");
-    return out.join("");
+    return out + "</section>";
   }
 
   /* ------------------------------------------------------ 版本对应的 prompt */
