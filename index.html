@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="connect-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="connect-src https: http://127.0.0.1:* http://localhost:*; object-src 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>错题整理</title>
 <style>
@@ -120,6 +120,7 @@ main{flex:1;display:grid;grid-template-columns:minmax(0,42fr) minmax(0,58fr);gap
 }
 
 .field{margin-top:12px}
+.mode-help{font-size:.85em;color:var(--ink-soft);margin:5px 0}
 .field label{display:block;font-size:.86em;color:var(--ink-soft);margin-bottom:4px;font-weight:600}
 .field textarea,.field input{
   width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;
@@ -317,7 +318,7 @@ body.v00 main,body.v00 .arch{display:none}
     <button class="btn small ghost" id="btnPrompt">看 Prompt</button>
     <span id="modeBadge" class="badge demo"><span class="dot"></span><span id="modeText">演示模式</span></span>
     <button class="btn small" id="btnSample">试一个例子</button>
-    <button class="btn small" id="btnSettings" style="display:none" hidden>设置</button>
+    <button class="btn small" id="btnSettings">设置</button>
   </header>
 
 <!-- V0.0：一句话加一堆要求做出来的东西 -->
@@ -482,7 +483,9 @@ body.v00 main,body.v00 .arch{display:none}
     </div>
     <div class="field">
       <label for="apiBase">接口地址</label>
-      <input id="apiBase" placeholder="https://kwjm.com/v1">
+      <input id="apiBase" placeholder="https://你的接口域名/v1" spellcheck="false">
+      <div class="mode-help">在线接口须允许 GitHub Pages 跨域访问。原有 kwjm 接口请先运行本机启动器，再点下方按钮。</div>
+      <button type="button" class="btn small" id="btnUseLocal">用本机启动器地址</button>
     </div>
     <div class="field">
       <label for="apiModel">模型</label>
@@ -490,7 +493,8 @@ body.v00 main,body.v00 .arch{display:none}
     </div>
     <div class="field">
       <label for="apiKey">密钥</label>
-      <input id="apiKey" type="password" placeholder="sk-...">
+      <input id="apiKey" type="password" autocomplete="off" placeholder="接口需要鉴权时填写">
+      <div class="mode-help">密钥只在当前页面有效。真实模式会把提交的题目或照片发到所填接口。</div>
     </div>
 
     <div class="foot">
@@ -1760,7 +1764,7 @@ window.__SEED_IMAGES__ = {"images/seed-1.jpg": "data:image/jpeg;base64,/9j/4AAQS
     doc: "",
     settings: {
       mode: "demo",
-      base: defaultBase(),
+      base: "",
       model: "deepseek-v4.1-flash",
       key: ""
     },
@@ -1773,34 +1777,16 @@ window.__SEED_IMAGES__ = {"images/seed-1.jpg": "data:image/jpeg;base64,/9j/4AAQS
     return document.getElementById(id);
   }
 
-  /**
-   * 默认接口地址。
-   * 经本地启动器打开时走同源的 /v1（由启动器转发，绕开跨域）；
-   * 直接双击文件或部署到别处时，给一个可改的绝对地址。
-   */
-  function defaultBase() {
-    return "";
-  }
-
   /* ---------------------------------------------------------------- 启动 */
 
   document.addEventListener("DOMContentLoaded", function () {
     S.init()
       .then(function () {
-        return Promise.all([S.get("doc"), Promise.resolve(null)]);
+        return S.get("doc");
       })
-      .then(function (res) {
+      .then(function (doc) {
         state.doc =
-          typeof res[0] === "string" && res[0].trim()
-            ? res[0]
-            : E.buildSeedDocument();
-        if (res[1] && typeof res[1] === "object") {
-          for (var k in res[1]) {
-            if (Object.prototype.hasOwnProperty.call(state.settings, k)) {
-              state.settings[k] = res[1][k];
-            }
-          }
-        }
+          typeof doc === "string" && doc.trim() ? doc : E.buildSeedDocument();
         return seedImages();
       })
       .then(function () {
@@ -1904,6 +1890,11 @@ window.__SEED_IMAGES__ = {"images/seed-1.jpg": "data:image/jpeg;base64,/9j/4AAQS
     });
 
     $("btnSettings").addEventListener("click", openSettings);
+    $("btnUseLocal").addEventListener("click", function () {
+      $("apiBase").value = "http://127.0.0.1:8765/v1";
+      $("modeReal").checked = true;
+      $("testNote").textContent = "若启动器显示了其他端口，请按它显示的地址修改。";
+    });
     $("btnCancelSettings").addEventListener("click", closeSettings);
     $("settingsMask").addEventListener("click", function (e) {
       if (e.target === $("settingsMask")) closeSettings();
@@ -2133,9 +2124,9 @@ window.__SEED_IMAGES__ = {"images/seed-1.jpg": "data:image/jpeg;base64,/9j/4AAQS
               attribution: {
                 category: "未判定",
                 evidence:
-                  "公开演示使用内置例题。点右上角「试一个例子」，可以体验从录入到归档的流程。",
+                  "演示模式只能读内置例题。要识别自己的照片，请在「设置」里连接模型并切到真实模式。",
                 quote: "",
-                fix_question: "请点右上角「试一个例子」。",
+                fix_question: "接好模型后，点「识别并诊断」。",
                 variant: "（演示模式不生成变式题）"
               },
               meta: { subject: "未标注", grade: "" }
@@ -2147,12 +2138,6 @@ window.__SEED_IMAGES__ = {"images/seed-1.jpg": "data:image/jpeg;base64,/9j/4AAQS
       }
 
       settle(E.offlineResult(input));
-      return;
-    }
-
-    // 真实模式
-    if (!state.settings.key) {
-      toast("真实模式需要先填密钥，到「设置」里填", "warn");
       return;
     }
 
@@ -2179,19 +2164,18 @@ window.__SEED_IMAGES__ = {"images/seed-1.jpg": "data:image/jpeg;base64,/9j/4AAQS
   }
 
   function callModel(messages) {
-    var url = E.resolveEndpoint(state.settings.base);
-    if (!url) {
-      return Promise.reject(new Error("接口地址是空的，到「设置」里填一个"));
-    }
+    var base = state.settings.base;
+    var url = E.resolveEndpoint(base);
     var body = {
       model: state.settings.model || "deepseek-v4.1-flash",
       messages: messages,
       response_format: { type: "json_object" },
-      // 关掉思考模式：这是一次结构化抽取，不需要长推理，现场要快
-      thinking: { type: "disabled" },
       max_tokens: 1500,
       stream: false
     };
+    if (state.settings.model === "deepseek-v4.1-flash") {
+      body.thinking = { type: "disabled" };
+    }
 
     var controller =
       typeof AbortController !== "undefined" ? new AbortController() : null;
@@ -2201,12 +2185,9 @@ window.__SEED_IMAGES__ = {"images/seed-1.jpg": "data:image/jpeg;base64,/9j/4AAQS
         }, 45000)
       : null;
 
-    return fetch(url, {
+    return requestModel(url, state.settings.key, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + state.settings.key
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
       signal: controller ? controller.signal : undefined
     })
@@ -2235,6 +2216,7 @@ window.__SEED_IMAGES__ = {"images/seed-1.jpg": "data:image/jpeg;base64,/9j/4AAQS
         if (err && err.name === "AbortError") {
           throw new Error("请求超过 45 秒没有返回，已中断。现场可先切回演示模式继续。");
         }
+        if (err instanceof TypeError) throw new Error(connectionHelp(base));
         throw err;
       })
       .then(function (content) {
@@ -2809,58 +2791,98 @@ window.__SEED_IMAGES__ = {"images/seed-1.jpg": "data:image/jpeg;base64,/9j/4AAQS
 
   function closeSettings() {
     $("settingsMask").classList.remove("on");
+    $("apiKey").value = "";
+  }
+
+  function isLoopback(url) {
+    return url.hostname === "127.0.0.1" || url.hostname === "localhost";
+  }
+
+  function readModelBase(value) {
+    var url;
+    try {
+      url = new URL(value.trim());
+    } catch (_) {
+      throw new Error("请填写完整接口地址，例如 https://域名/v1。");
+    }
+    if (url.protocol !== "https:" && !(url.protocol === "http:" && isLoopback(url))) {
+      throw new Error("在线接口请用 HTTPS。本机启动器可用 http://127.0.0.1。");
+    }
+    if (url.username || url.password || url.search || url.hash) {
+      throw new Error("请填写接口地址，把密钥单独填在密钥栏。");
+    }
+    return url.toString().replace(/[/]+$/, "");
+  }
+
+  function requestModel(url, key, options) {
+    if (key) options.headers.Authorization = "Bearer " + key;
+    options.credentials = "omit";
+    options.redirect = "error";
+    if (isLoopback(new URL(url))) options.targetAddressSpace = "loopback";
+    return fetch(url, options);
+  }
+
+  function connectionHelp(base) {
+    if (isLoopback(new URL(base))) {
+      return "未连到本机。请确认启动器正在运行、端口一致，并按浏览器提示允许访问本机。";
+    }
+    return "未连到接口。请检查地址和网络，确认接口允许 https://zehrooo.github.io 跨域访问。";
   }
 
   function saveSettings() {
-    state.settings.base = $("apiBase").value.trim() || defaultBase();
-    state.settings.model = $("apiModel").value.trim() || "deepseek-v4.1-flash";
-    state.settings.key = $("apiKey").value.trim();
-    state.settings.mode = $("modeReal").checked ? "real" : "demo";
-
-    if (state.settings.mode === "real" && !state.settings.key) {
-      toast("已存为真实模式，但还没填密钥，诊断会失败", "warn");
+    var real = $("modeReal").checked;
+    var base = "";
+    if (real) {
+      try {
+        base = readModelBase($("apiBase").value);
+      } catch (err) {
+        $("testNote").textContent = err.message;
+        return;
+      }
     }
-
-    S.put("settings", state.settings).then(function () {
-      syncModeUI();
-      closeSettings();
-      toast("设置已保存");
-    });
+    state.settings = {
+      base: base,
+      model: $("apiModel").value.trim() || "deepseek-v4.1-flash",
+      key: real ? $("apiKey").value.trim() : "",
+      mode: real ? "real" : "demo"
+    };
+    syncModeUI();
+    closeSettings();
+    toast(real ? "真实模式已启用，设置在当前页面有效" : "已切回演示模式");
   }
 
   function testConnection() {
-    var base = $("apiBase").value.trim() || defaultBase();
-    var key = $("apiKey").value.trim();
     var note = $("testNote");
-
-    if (!key) {
-      note.textContent = "先填密钥";
+    var base;
+    try {
+      base = readModelBase($("apiBase").value);
+    } catch (err) {
+      note.textContent = err.message;
       return;
     }
-    note.textContent = "正在测…";
-
-    fetch(E.resolveModels(base), {
+    var button = $("btnTest");
+    var controller = new AbortController();
+    var timer = root.setTimeout(function () { controller.abort(); }, 12000);
+    button.disabled = true;
+    note.textContent = "正在测试…";
+    requestModel(E.resolveModels(base), $("apiKey").value.trim(), {
       method: "GET",
-      headers: { Authorization: "Bearer " + key }
-    })
-      .then(function (res) {
-        return res.text().then(function (t) {
-          if (res.ok) {
-            note.textContent = "通了，密钥可用";
-          } else if (res.status === 402) {
-            note.textContent = "密钥能用，但账户余额不足，调不了模型";
-          } else if (res.status === 401) {
-            note.textContent = "密钥无效";
-          } else if (res.status === 404) {
-            note.textContent = "地址不通（404）：一般要填到 /v1 这一层";
-          } else {
-            note.textContent = "返回 " + res.status + "：" + String(t).slice(0, 60);
-          }
-        });
-      })
-      .catch(function () {
-        note.textContent = "请求没发出去：断网、地址错，或被对方的跨域策略拦了。用启动器打开页面可绕开这一条";
-      });
+      headers: {},
+      signal: controller.signal
+    }).then(function (res) {
+      if (res.ok) {
+        note.textContent = "模型列表接口已连通，可以保存后试一道题。";
+      } else if (res.status === 404 || res.status === 405) {
+        note.textContent = "接口没有提供模型列表。确认地址后，可保存并用一道题测试。";
+      } else {
+        note.textContent = httpError(res.status, "").message;
+      }
+    }).catch(function (err) {
+      note.textContent = err.name === "AbortError" ? "测试超时。请确认地址和网络。" : connectionHelp(base);
+    }).finally(function () {
+      root.clearTimeout(timer);
+      button.disabled = false;
+    });
   }
 
   /* ------------------------------------------------------------ 提示 */
